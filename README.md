@@ -45,7 +45,7 @@
 ### 1. 安装依赖
 
 ```bash
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
 ### 2. 配置 LLM API
