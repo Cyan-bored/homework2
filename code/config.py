@@ -8,7 +8,7 @@ load_dotenv(PROJECT_ROOT / ".env")
 
 API_KEY = os.getenv("OPENAI_API_KEY", "")
 BASE_URL = os.getenv("OPENAI_BASE_URL") or None
-MODEL_NAME = os.getenv("MODEL_NAME", "deepseek-chat")
+MODEL_NAME = os.getenv("MODEL_NAME", "deepseek-flash")
 TEMPERATURE = float(os.getenv("TEMPERATURE", "0"))
 
 MAX_RETRIES = int(os.getenv("MAX_RETRIES", "3"))
