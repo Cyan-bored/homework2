@@ -56,7 +56,7 @@ pip install -r requirements.txt
 # DeepSeek 示例
 OPENAI_API_KEY=sk-xxxx
 OPENAI_BASE_URL=https://api.deepseek.com/v1
-MODEL_NAME=deepseek-chat
+MODEL_NAME=deepseek-flash
 ```
 
 ### 3. 运行
