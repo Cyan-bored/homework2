@@ -55,6 +55,7 @@
 | `error_feedback` | 修复反馈 | 自动验证节点（失败时） |
 | `iteration` | 修复迭代次数 | 自动验证节点 |
 | `status` | `passed` / `failed` | 自动验证节点 |
+| `spec_reasoning` / `design_reasoning` / `code_reasoning` | 三个 Agent 的思考过程（流式实时打印，并写入交付报告） | 对应 Agent 节点 |
 | `messages` | 执行日志（`add_messages` 累积） | 所有节点 |
 
 ### 3.3 三个 Agent 的职责与 Prompt 设计
@@ -82,7 +83,7 @@
 |------|----------|
 | `config.py` | 复用配置层（.env 加载、LLM 参数），新增 `OUTPUT_DIR`、`MAX_FIX_ITERATIONS` |
 | `tools.py` | 原样复用 4 个工具及路径安全校验，供验证节点与后续扩展使用 |
-| LLM 接入 | 复用 `ChatOpenAI` + `temperature=0` + `max_retries` + `timeout` 的健壮性模式 |
+| LLM 接入 | 继承 `ChatOpenAI` 的 `ChatDeepSeekOpenAI`（保留思考模式返回的 `reasoning_content`），开启 DeepSeek 思考模式，带 `max_retries` + `timeout` |
 | 错误处理思想 | 延续「错误信息返回给 Agent 自纠」的设计哲学 |
 
 ## 4. 模块划分
@@ -90,7 +91,7 @@
 ```
 config.py    → 配置层：.env 加载、参数集中管理（复用项目1）
 tools.py     → 能力层：4 个 @tool + 路径安全（复用项目1）
-agents.py    → Agent 层：3 个角色化 System Prompt + build_llm()
+agents.py    → Agent 层：3 个角色化 System Prompt + build_llm()（流式并保留 reasoning_content）
 workflow.py  → 编排层：StateGraph 节点/边/条件路由
 main.py      → 交互层：CLI 入口、执行日志与交付报告
 ```

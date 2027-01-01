@@ -31,6 +31,9 @@ class WorkflowState(TypedDict, total=False):
     error_feedback: str
     iteration: int
     status: str
+    spec_reasoning: str
+    design_reasoning: str
+    code_reasoning: str
     messages: Annotated[list, add_messages]
 
 
@@ -41,9 +44,25 @@ def _extract_code_block(text: str) -> str:
     return text.strip()
 
 
-def _llm_invoke(llm, system: str, user: str) -> str:
-    resp = llm.invoke([SystemMessage(content=system), HumanMessage(content=user)])
-    return resp.content
+def _llm_invoke(llm, system: str, user: str, label: str = "Agent") -> tuple[str, str]:
+    print(f"\n[{label}] 正在思考...", flush=True)
+    content_parts: list[str] = []
+    reasoning_parts: list[str] = []
+    started = False
+    for chunk in llm.stream([SystemMessage(content=system), HumanMessage(content=user)]):
+        reasoning = (chunk.additional_kwargs or {}).get("reasoning_content") or ""
+        if reasoning:
+            if not started:
+                print("【思考过程】", flush=True)
+                started = True
+            print(reasoning, end="", flush=True)
+            reasoning_parts.append(reasoning)
+        if chunk.content:
+            content_parts.append(chunk.content if isinstance(chunk.content, str) else str(chunk.content))
+    if started:
+        print(flush=True)
+    print(f"[{label}] 完成", flush=True)
+    return "".join(content_parts), "".join(reasoning_parts)
 
 
 def build_workflow():
@@ -51,9 +70,12 @@ def build_workflow():
 
     def analyze_requirement_node(state: WorkflowState) -> dict:
         requirement = state.get("requirement", "")
-        spec = _llm_invoke(llm, REQUIREMENT_SYSTEM, f"请分析以下用户需求：\n\n{requirement}")
+        spec, reasoning = _llm_invoke(
+            llm, REQUIREMENT_SYSTEM, f"请分析以下用户需求：\n\n{requirement}", "需求分析 Agent"
+        )
         return {
             "spec": spec,
+            "spec_reasoning": reasoning,
             "messages": [
                 HumanMessage(content=f"[需求] {requirement}"),
                 AIMessage(content="[需求分析 Agent] 已产出需求规格说明"),
@@ -62,11 +84,12 @@ def build_workflow():
 
     def design_solution_node(state: WorkflowState) -> dict:
         spec = state.get("spec", "")
-        design = _llm_invoke(
-            llm, DESIGN_SYSTEM, f"请基于以下需求规格说明，输出技术设计方案：\n\n{spec}"
+        design, reasoning = _llm_invoke(
+            llm, DESIGN_SYSTEM, f"请基于以下需求规格说明，输出技术设计方案：\n\n{spec}", "方案设计 Agent"
         )
         return {
             "design": design,
+            "design_reasoning": reasoning,
             "messages": [AIMessage(content="[方案设计 Agent] 已产出技术设计方案")],
         }
 
@@ -82,15 +105,22 @@ def build_workflow():
 {design}
 """
         if feedback:
+            prev_code = state.get("code", "")
             user += f"""
+
+# 上一次生成的代码（在此基础上做最小修复，不要推倒重写）
+```python
+{prev_code}
+```
 
 # 上次验证失败的错误信息（请修复后重新输出完整代码）
 {feedback}
 """
-        raw = _llm_invoke(llm, CODING_SYSTEM, user)
+        raw, reasoning = _llm_invoke(llm, CODING_SYSTEM, user, "代码实现 Agent")
         code = _extract_code_block(raw)
         return {
             "code": code,
+            "code_reasoning": reasoning,
             "messages": [
                 AIMessage(
                     content="[代码实现 Agent] 已生成代码" + ("（修复迭代）" if feedback else "")

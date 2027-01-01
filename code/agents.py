@@ -10,14 +10,44 @@ from config import (
 )
 
 
+class ChatDeepSeekOpenAI(ChatOpenAI):
+    """保留 DeepSeek 思考模式返回的 reasoning_content（官方 ChatOpenAI 会丢弃）。"""
+
+    def _create_chat_result(self, response, generation_info=None):
+        result = super()._create_chat_result(response, generation_info)
+        response_dict = (
+            response if isinstance(response, dict) else response.model_dump(warnings=False)
+        )
+        for gen, choice in zip(result.generations, response_dict.get("choices") or []):
+            reasoning = (choice.get("message") or {}).get("reasoning_content")
+            if reasoning:
+                gen.message.additional_kwargs["reasoning_content"] = reasoning
+        return result
+
+    def _convert_chunk_to_generation_chunk(
+        self, chunk, default_chunk_class, base_generation_info
+    ):
+        gen_chunk = super()._convert_chunk_to_generation_chunk(
+            chunk, default_chunk_class, base_generation_info
+        )
+        if gen_chunk is not None:
+            choices = chunk.get("choices") or chunk.get("chunk", {}).get("choices") or []
+            if choices and choices[0].get("delta"):
+                reasoning = choices[0]["delta"].get("reasoning_content")
+                if reasoning:
+                    gen_chunk.message.additional_kwargs["reasoning_content"] = reasoning
+        return gen_chunk
+
+
 def build_llm() -> ChatOpenAI:
-    return ChatOpenAI(
+    return ChatDeepSeekOpenAI(
         model=MODEL_NAME,
         api_key=API_KEY,
         base_url=BASE_URL,
         temperature=TEMPERATURE,
         max_retries=MAX_RETRIES,
         timeout=REQUEST_TIMEOUT,
+        extra_body={"thinking": {"type": "enabled"}},
     )
 
 
@@ -72,5 +102,6 @@ CODING_SYSTEM = """你是一位资深 Python 工程师。你的任务是根据�
 3. 在入口处加入若干 `assert` 断言作为自测，确保关键逻辑正确。
 4. 代码要健壮：处理边界条件与非法输入。
 5. 若提供了"上次验证失败的错误信息"，请先定位并修复这些问题，再输出修复后的完整代码。
+6. 优先保证**能通过语法检查和正确运行**：代码保持精简直接，自测用普通 `assert` 即可；不要使用 `global` 语句、不要在测试中修改模块级常量、不要写过度设计的抽象。
 
 只输出 Python 代码（用 Markdown 代码块包裹，标注 ```python），不要输出其他解释文字。"""

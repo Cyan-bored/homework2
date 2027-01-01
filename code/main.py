@@ -25,6 +25,13 @@ def _print_log(messages) -> None:
             print(f"  · {msg.content}")
 
 
+def _print_reasoning(text: str) -> None:
+    if not text:
+        return
+    print("\n  【思考过程】")
+    print(text)
+
+
 def _print_report(state: dict) -> None:
     print("\n" + "=" * 60)
     print("  交付报告")
@@ -32,9 +39,11 @@ def _print_report(state: dict) -> None:
 
     print("\n【1. 需求分析（需求分析 Agent 产出）】")
     print(state.get("spec", "(无)"))
+    _print_reasoning(state.get("spec_reasoning", ""))
 
     print("\n【2. 方案设计（方案设计 Agent 产出）】")
     print(state.get("design", "(无)"))
+    _print_reasoning(state.get("design_reasoning", ""))
 
     print("\n【3. 生成代码（代码实现 Agent 产出）】")
     print(f"  保存位置: {state.get('code_file', '(未保存)')}")
@@ -42,6 +51,7 @@ def _print_report(state: dict) -> None:
     print("  " + "-" * 50)
     print(state.get("code", "(无)"))
     print("  " + "-" * 50)
+    _print_reasoning(state.get("code_reasoning", ""))
 
     print("\n【4. 自动验证结果】")
     print(f"  状态: {state.get('status', 'unknown')}")
