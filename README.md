@@ -45,6 +45,9 @@
 ### 1. 安装依赖
 
 ```bash
+# 先进入代码目录
+cd code
+
 python -m pip install -r requirements.txt
 ```
 
@@ -62,9 +65,6 @@ MODEL_NAME=deepseek-flash
 ### 3. 运行
 
 ```bash
-# 先进入代码目录
-cd code
-
 # 单次执行一个需求
 python main.py "实现一个函数判断正整数是否为质数，并列出不超过 n 的所有质数"
 
